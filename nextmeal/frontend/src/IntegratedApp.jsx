@@ -1,5 +1,6 @@
+import {Kitchen,Brand,Skillet} from './Kitchen';
 import React,{useEffect,useMemo,useRef,useState} from 'react';
-import {ChefHat,House,Refrigerator,CalendarDays,Sparkles,ShoppingBasket,History,Menu,ChevronRight} from 'lucide-react';
+import {ChefHat,House,Refrigerator,CalendarDays,Sparkles,ShoppingBasket,History,Menu,ChevronRight,RefreshCw,LogOut} from 'lucide-react';
 import {createSession,readAuthCallback,clearAuthCallback} from './server-session';
 import {createWorkspaceClient,dateNow,offsetDate,unitLabels as U,storageLabels as S,slotLabels as Slots,statusLabels as Status,quantityLabel,scaledParts} from './workspace-client';
 
@@ -286,12 +287,13 @@ export default function IntegratedApp(){
  const editingMealRecipe=form?.kind==='meal'&&ws?.meals.find(meal=>meal.id===form.id)?.recipe;
  if(!config)return <main className="server-login"><Card title="다음한끼">{configError||'설정을 확인하고 있습니다…'}</Card></main>;
  if(!user||!ws)return (
-  <main className="server-login"><Card title="있는 재료로 다음 한 끼를 골라보세요">
-   <p className="muted">메뉴를 고르면 부족한 재료를 알려드리고, 요리한 만큼 냉장고에 반영해요.</p>
-   <hr className="login-divider"/><h2>{{login:'내 계정으로 로그인',signup:'회원가입',resend:'인증 메일 다시 받기',recover:'비밀번호 찾기',reset:'새 비밀번호 설정'}[authMode]}</h2>
+  <main className="welcome">
+   <section className="welcome-art"><Brand/><Skillet/><div><h1>있는 재료로<br/>다음 한 끼를 골라보세요</h1>
+   <p>메뉴를 고르면 부족한 재료를 알려드리고, 요리한 만큼 냉장고에 반영해요.</p></div></section>
+   <section className="welcome-form"><h2>{{login:'내 계정으로 로그인',signup:'회원가입',resend:'인증 메일 다시 받기',recover:'비밀번호 찾기',reset:'새 비밀번호 설정'}[authMode]}</h2>
    {config.mode==='local'?<Button disabled={busy} onClick={()=>run(async()=>{await reload();setUser({email:'내 컴퓨터 시연 모드'});})}>시연 데이터 열기</Button>:
     <form className="form-stack" onSubmit={authSubmit}>
-     {authMode!=='reset'&&<Field label="이메일"><input required type="email" autoComplete="username" value={email} onChange={e=>setEmail(e.target.value)}/></Field>}
+     {authMode!=='reset'&&<Field label="이메일"><input required type="email" placeholder="name@example.com" autoComplete="username" value={email} onChange={e=>setEmail(e.target.value)}/></Field>}
      {['login','signup','reset'].includes(authMode)&&<Field label="비밀번호"><input required type="password" autoComplete={authMode==='login'?'current-password':'new-password'} minLength={authMode==='login'?undefined:8} value={password} onChange={e=>setPassword(e.target.value)}/></Field>}
      {['signup','reset'].includes(authMode)&&<Field label="비밀번호 확인"><input required type="password" autoComplete="new-password" value={confirmPassword} onChange={e=>setConfirmPassword(e.target.value)}/></Field>}
      {authMode==='login'&&<label className="check-row"><input type="checkbox" checked={remember} onChange={e=>setRemember(e.target.checked)}/>이 탭에서 로그인 유지</label>}
@@ -301,19 +303,20 @@ export default function IntegratedApp(){
    {message&&<p role="status" className="tip">{message}</p>}
    {error&&<p role="alert" className="server-error">{error}</p>}
    <p className="fineprint">이메일 인증 설정에 따라 가입 확인 메일이 필요할 수 있어요. 공용 컴퓨터에서는 사용 후 로그아웃하세요.</p>
-  </Card></main>
+  </section></main>
  );
 
  return <div className="app">
-  <aside className={`sidebar ${sidebar?'open':''}`}><div className="brand"><span className="brand-icon"><ChefHat/></span><div><strong>다음한끼</strong><small>내 식재료로 이어가는 집밥</small></div></div><nav aria-label="전체 메뉴">{tabs.map(([key,label,Icon])=><button key={key} className={`nav-item ${page===key?'active':''}`} aria-current={page===key?'page':undefined} onClick={()=>key==='recommend'?openMenuPicker():navigate(key)}><Icon size={19}/>{label}</button>)}</nav><div className="sidebar-foot"><b>{config.mode==='local'?'내 컴퓨터 시연 모드':'내 계정에 저장 중'}</b><p>필요한 만큼 계획하고, 사용한 만큼 기록해요.</p></div></aside>
+  <aside className={`sidebar ${sidebar?'open':''}`}><Brand/><nav aria-label="전체 메뉴">{tabs.map(([key,label,Icon])=><button key={key} className={`nav-item ${page===key?'active':''}`} aria-current={page===key?'page':undefined} onClick={()=>key==='recommend'?openMenuPicker():navigate(key)}><Icon size={19}/>{label}</button>)}</nav><div className="sidebar-foot"><b>{config.mode==='local'?'내 컴퓨터 시연 모드':'내 계정에 저장 중'}</b><p>필요한 만큼 계획하고, 사용한 만큼 기록해요.</p></div></aside>
   {sidebar&&<button className="mobile-shade" aria-label="메뉴 닫기" onClick={()=>setSidebar(false)}/>}
   <nav className="bottom-nav" aria-label="자주 쓰는 메뉴">
-    {[['inventory','냉장고',Refrigerator],['meals','오늘 식사',CalendarDays],['shopping','장보기',ShoppingBasket]].map(([key,label,Icon])=>
+    {[['home','홈',House],['inventory','냉장고',Refrigerator],['recommend','메뉴 찾기',Sparkles],['meals','오늘 식사',CalendarDays],['shopping','장보기',ShoppingBasket]].map(([key,label,Icon])=>
      <button type="button" key={key} aria-label={label+'로 이동'} aria-current={page===key?'page':undefined}
-      disabled={busy} onClick={()=>key==='meals'?openHomeCard('meals'):navigate(key)}><Icon size={22}/><span>{label}</span></button>)}
+      disabled={busy} onClick={()=>key==='recommend'?openMenuPicker():key==='meals'?openHomeCard('meals'):navigate(key)}><Icon size={22}/><span>{label}</span></button>)}
   </nav>
-  <main className="main"><header className="topbar"><button className="menu-toggle" aria-label="메뉴 열기" onClick={()=>setSidebar(true)}><Menu/></button><div className="crumb">다음한끼 / {tabs.find(t=>t[0]===page)?.[1]}</div><Button secondary onClick={logout} disabled={busy}>로그아웃</Button></header><div className="content">
-   <div className="server-session"><span>{user.email}</span><Button secondary disabled={busy} onClick={refreshDraft}>새로고침</Button></div>
+  <main className="main"><header className="topbar"><button className="menu-toggle" aria-label="메뉴 열기" onClick={()=>setSidebar(true)}><Menu/></button><div className="crumb"><span>다음한끼</span><ChevronRight size={15}/>{tabs.find(t=>t[0]===page)?.[1]}</div>
+    <div className="account-bar"><button type="button" aria-label="새로고침" title="새로고침" disabled={busy} onClick={refreshDraft}><RefreshCw size={17}/></button><span>{user.email}</span><button type="button" aria-label="로그아웃" title="로그아웃" disabled={busy} onClick={logout}><LogOut size={17}/></button></div>
+   </header><div className="content">
    {busy&&<p role="status" className="tip">{pending?'변경을 처리하고 있습니다…':'데이터를 확인하고 있습니다…'}</p>}{message&&!form&&!pending&&<p role="status" className="tip">{message}</p>}
    {error&&!form&&!pending&&<div role="alert" className="server-error">{error} {needsRefresh&&<Button secondary onClick={refreshDraft}>최신 내용 불러오기</Button>}</div>}
    <fieldset className="server-workspace" disabled={busy}>
@@ -327,20 +330,7 @@ export default function IntegratedApp(){
       <Button secondary onClick={()=>prepare('meal.skip_followup',{id:source.id})}>안내 닫기</Button></div>
     </section>;
    })}
-   {page==='home'&&<><div className="page-head"><div className="eyebrow">MY KITCHEN<h1>오늘 한 끼, 무엇을 먹을까요?</h1></div><Button onClick={()=>openMenuPicker()}>한 끼 고르기</Button></div>
-    {!ws.inventory.some(l=>!l.archived&&l.quantity>0)&&<div className="first-step">
-     <p>냉장고에 있는 재료를 적으면 바로 만들 수 있는 메뉴를 찾아드려요.</p>
-     <Button onClick={()=>openQuickStock(true)}>재료 추가하고 메뉴 찾기</Button>
-    </div>}
-    <div className="stats">
-    {[
-     ['보유 식재료',new Set(ws.inventory.filter(l=>!l.archived&&l.quantity>0).map(l=>l.ingredient_id)).size,'종','inventory'],
-     ['오늘 예정 식사',ws.meals.filter(m=>m.date===dateNow()&&m.status==='planned').length,'끼','meals'],
-     ['장볼 재료',view.shopping.length,'종','shopping']
-    ].map(([label,count,unit,destination])=><button type="button" className="stat stat-link" key={destination} onClick={()=>openHomeCard(destination)}>
-     <span>{label}</span><strong>{count}<small>{unit}</small></strong><ChevronRight aria-hidden="true" size={18}/>
-    </button>)}
-   </div><div className="two-cols"><Card title="먼저 확인할 재료">{ws.inventory.filter(l=>!l.archived&&l.quantity>0&&(near(l)||expired(l))).map(l=><div className="compare-line" key={l.id}><span>{name(l.ingredient_id)} · {l.name}</span><strong>{expired(l)?'소비기한 지남':l.expires_on+'까지'}</strong></div>)}{!ws.inventory.some(l=>!l.archived&&l.quantity>0&&(near(l)||expired(l)))&&<p className="muted">등록한 소비기한 중 3일 안에 확인할 재료가 없어요.</p>}<p className="fineprint">날짜는 직접 입력한 소비기한 기준입니다. 기한이 지난 재고는 자동 조리 차감과 부족량 계산에서 제외합니다.</p></Card><Card title="오늘 예정 식사">{!ws.meals.some(m=>m.date===dateNow()&&m.status==='planned')&&<p className="muted">아직 오늘 식사가 없어요. 한 끼를 골라 계획해 보세요.</p>}{ws.meals.filter(m=>m.date===dateNow()&&m.status==='planned').map(m=><div className="meal-mini" key={m.id}><span>{Slots[m.slot]}</span><strong>{m.recipe.name} · {m.servings}인분</strong></div>)}<Button secondary onClick={()=>{openHomeCard('meals');}}>식사 계획 열기</Button></Card></div></>}
+   {page==='home'&&<Kitchen {...{ws,name,near,expired,openMenuPicker,openQuickStock,openHomeCard}} shopping={view.shopping}/>}
    {page==='inventory'&&<><div className="page-head"><div><h1>내 냉장고</h1><p>구매한 단위로 입력하고, 제품별 잔량을 확인하세요.</p></div><div className="toolbar"><Button secondary onClick={()=>setForm({kind:'ingredient',name:'',unit:'g'})}>새 재료 종류</Button><Button secondary onClick={()=>lotForm()}>식재료 추가</Button><Button onClick={()=>openQuickStock()}>재료 빠르게 추가</Button></div></div><div className="toolbar"><Field label="재료·제품 검색"><input value={query} onChange={e=>setQuery(e.target.value)} placeholder="예: 양파, 닭가슴살"/></Field><Field label="보관 위치"><select value={location} onChange={e=>setLocation(e.target.value)}><option value="">전체</option><Options map={S}/></select></Field><Field label="정렬"><select value={sort} onChange={e=>setSort(e.target.value)}><option value="expiry">소비기한순</option><option value="name">이름순</option></select></Field><label className="check-row"><input type="checkbox" checked={showEmpty} onChange={e=>setShowEmpty(e.target.checked)}/>소진·숨긴 재고 포함</label></div>
     {lotsByIngredient.map(group=><Card key={group.ingredient.id} title={`${group.ingredient.name} · 총 ${fmt(group.lots.filter(l=>!l.archived).reduce((a,l)=>a+l.quantity,0))}${U[group.ingredient.unit]}`} action={<Button secondary onClick={()=>lotForm(group.ingredient.id)}>구매 추가</Button>}><details open><summary>구매분 {group.lots.length}건</summary>{group.lots.sort((a,b)=>(a.expires_on||'9999').localeCompare(b.expires_on||'9999')).map(l=><div className={`lot-row ${expired(l)?'expired':''}`} key={l.id}><div><b>{l.name||group.ingredient.name}{l.archived?' · 숨김':''}</b><p>{quantityLabel(l)}{l.estimated?' (기준량 추정)':''} · {S[l.storage]}</p><small>구매 {l.purchased_on||'미입력'} · 소비기한 {l.expires_on||'미입력'}{l.opened_on?' · 개봉 '+l.opened_on:''}</small></div><div className="toolbar">{l.archived?<Button secondary onClick={()=>prepare('lot.restore',{id:l.id})}>복원</Button>:<><Button secondary onClick={()=>lotForm(null,l)}>정정</Button>{l.quantity>0&&<Button secondary onClick={()=>setForm({kind:'use',id:l.id,quantity:'',pack_size:l.pack_size,pack_label:l.pack_label,unit:l.unit,reason:'use'})}>사용·폐기</Button>}<Button secondary onClick={()=>prepare('lot.archive',{id:l.id})}>숨기기</Button></>}</div></div>)}</details></Card>)}{!lotsByIngredient.length&&<Card title="표시할 재고가 없습니다"><p className="muted">재료를 등록하거나 검색·필터 조건을 바꿔보세요.</p></Card>}</>}
    {page==='recipes'&&<><div className="page-head"><div><h1>내 메뉴</h1><p>필요한 재료와 기준 인분을 등록하세요.</p></div><Button onClick={()=>recipeForm()}>메뉴 추가</Button></div><label className="check-row"><input type="checkbox" checked={archivedRecipes} onChange={e=>setArchivedRecipes(e.target.checked)}/>보관한 메뉴 포함</label><div className="two-cols">{visibleRecipes.map(r=><Card key={r.id} title={r.name+(r.archived?' · 보관됨':'')}><p className="muted">{r.minutes}분 · 기준 {r.base_servings}인분</p><p>{r.description}</p><div className="ingredient-tags">{r.ingredients.map(i=><span key={i.ingredient_id}>{name(i.ingredient_id)} {fmt(i.quantity)}{U[i.unit]}</span>)}</div>{r.instructions&&<details><summary>조리 방법</summary><p className="instructions">{r.instructions}</p></details>}<div className="toolbar">{r.archived?<Button secondary onClick={()=>prepare('recipe.restore',{id:r.id})}>복원</Button>:<><Button onClick={()=>mealForm(r.id)}>식사에 추가</Button><Button secondary onClick={()=>recipeForm(r)}>수정</Button><Button secondary onClick={()=>prepare('recipe.archive',{id:r.id})}>보관</Button></>}<Button secondary onClick={()=>prepare('recipe.delete',{id:r.id})}>삭제</Button></div></Card>)}</div>{!visibleRecipes.length&&<Card title="등록된 메뉴가 없어요"><p className="muted">메뉴를 추가하면 재고에 맞춰 추천받을 수 있어요.</p></Card>}</>}

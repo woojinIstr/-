@@ -1,3 +1,4 @@
+import {Clock3, Sparkles} from 'lucide-react';
 import React, {useEffect, useState} from 'react';
 import {Button, Card, Field, formatAmount} from './integrated-ui';
 import {slotLabels, unitLabels} from './workspace-client';
@@ -10,7 +11,7 @@ export function missingLabel(part) {
 
 function MenuCard({item, servings, editing, onChoose}) {
   return <Card title={item.name}>
-    <p className="muted">{item.minutes}분 · {servings}인분{item.source === 'starter' && ' · 기본 메뉴'}</p>
+    <p className="recipe-meta"><Clock3 size={15}/>{item.minutes}분 · {servings}인분{item.source === 'starter' && ' · 기본 메뉴'}</p>
     <p className={item.missing.length ? 'missing-parts' : 'ready-parts'}>
       {item.missing.length ? '더 필요한 재료 · ' + item.missing.map(missingLabel).join(', ') : '이 끼니는 지금 있는 재료로 만들 수 있어요'}
     </p>
@@ -106,6 +107,12 @@ export default function MenuFinder({workspace, onChoose, target, resuming, onLea
         </div>
       </details>
     </div>
+    <details className="finder-ai">
+      <summary><Sparkles size={17}/> AI에 문장으로 물어보기</summary>
+      <RecommendationPanel selection={plan} targetId={target?.id} readyOnly={onlyReady} recipeSource={source} revision={revision}
+        valid={valid} minutes={minutes} exclude={exclude} prefer={prefer}
+        ingredients={workspace.ingredients} onRecommend={onRecommend} onChoose={onChoose} loading={loading}/>
+    </details>
     {!valid && <p role="status" className="muted">인분과 최대 조리 시간의 범위를 확인해 주세요.</p>}
     {valid && !result && <p role="status" className="muted">이 끼니에 쓸 수 있는 재료를 확인하고 있어요.</p>}
     {result?.error && <div role="alert" className="server-error">
@@ -126,11 +133,6 @@ export default function MenuFinder({workspace, onChoose, target, resuming, onLea
       {recipes.map(item => <MenuCard key={item.recipe_id} item={item} servings={servings} editing={Boolean(target)}
         onChoose={() => onChoose(item.recipe_id, {...plan, servings, revision})}/>)}
     </div>
-    <details className="finder-ai">
-      <summary>AI에 문장으로 물어보기</summary>
-      <RecommendationPanel selection={plan} targetId={target?.id} readyOnly={onlyReady} recipeSource={source} revision={revision}
-        valid={valid} minutes={minutes} exclude={exclude} prefer={prefer}
-        ingredients={workspace.ingredients} onRecommend={onRecommend} onChoose={onChoose} loading={loading}/>
-    </details>
+
   </>;
 }
