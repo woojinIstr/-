@@ -6,6 +6,7 @@ from contextlib import nullcontext
 
 from .conditions import ConditionError, parse_conditions
 from .engine import recommend
+from .ranking import order_candidates
 from .diagnostics import FALLBACK_MESSAGES, OPENROUTER_URL, failure_code, openrouter_key, openrouter_model
 
 logger = logging.getLogger(__name__)
@@ -30,6 +31,7 @@ def recommend_with_gpt(
     default_max_minutes=None,
     excluded_ids=(),
     preferred_ids=(),
+    local_only=False,
 ):
     """Read-only; no storage mutations. client optional for deterministic tests."""
     try:
@@ -65,7 +67,10 @@ def recommend_with_gpt(
     conditions['excluded_ids'] = list(dict.fromkeys([*conditions['excluded_ids'], *excluded_ids]))
     candidates = recommend(workspace, **conditions, target_slot=target_slot,
                            target_meal_id=target_meal_id, recipe_source=recipe_source,
-                           preferred_ids=preferred_ids, limit=10)
+                           preferred_ids=preferred_ids, limit=100)
+    original_order = {c["recipe_id"]: i for i,c in enumerate(candidates)}
+    if candidates:
+        candidates = order_candidates(candidates, workspace, conditions, target_slot, target_meal_id, preferred_ids)[:10]
 
     if not candidates:
         return {
@@ -80,9 +85,12 @@ def recommend_with_gpt(
     fallback = {
         'source': 'rules',
         'recommendations': candidates[:2],
+        'alternatives': candidates[2:],
         'conditions': conditions,
     }
 
+    if local_only:
+        return {**fallback, 'reason_code': 'local', 'message': '재고와 식사 계획을 반영했어요.'}
     api_key = openrouter_key()
     model = openrouter_model()
 
@@ -106,7 +114,7 @@ def recommend_with_gpt(
                 'ready',
             )
         }
-        for item in candidates
+        for item in sorted(candidates, key=lambda c: original_order[c["recipe_id"]])
     ]
 
     by_id = {item['recipe_id']: item for item in candidates}
@@ -191,6 +199,9 @@ def recommend_with_gpt(
                         {'role': 'user', 'content': payload},
                     ],
                     max_tokens=2500,
+                    # One router request, no paid provider fallback.
+                    **({'extra_body': {'models': [model, 'openrouter/free']}}
+                       if model.endswith(':free') else {}),
                 )
 
             if not response.choices or response.choices[0].finish_reason != 'stop':
@@ -267,6 +278,7 @@ def recommend_with_gpt(
             'source': 'gpt',
             'message': message,
             'recommendations': chosen,
+            'alternatives': [c for c in candidates if c['recipe_id'] not in ids],
             'conditions': conditions,
             'reason_code': None,
         }

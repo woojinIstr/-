@@ -141,6 +141,9 @@ class EvidenceTests(TestCase):
                 with ThreadPoolExecutor(2) as pool:
                     first = pool.submit(get)
                     self.assertTrue(entered.wait(3))
+                    instant = client.post('/v3/gpt-recommendations?local_only=true', json=body).json()
+                    self.assertEqual(instant['reason_code'], 'local')
+                    self.assertTrue(instant['recommendations'][0]['reason'])
                     second = pool.submit(get)
                     release.set()
                     result = first.result(5)

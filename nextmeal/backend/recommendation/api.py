@@ -55,6 +55,7 @@ def register_recommendation_routes(app, identity):
     cache_lock = Lock()
     in_flight = {}
     recent = {}
+    paused_until = 0.0
 
     @router.get('/v3/recommendation-status')
     def status(response: Response, auth=Depends(identity)):
@@ -94,7 +95,8 @@ def register_recommendation_routes(app, identity):
                 'notice': '규칙 기반 추천입니다.'}
 
     @router.post('/v3/gpt-recommendations')
-    def gpt_suggestions(body: RecommendationRequest, response: Response, auth=Depends(identity)):
+    def gpt_suggestions(body: RecommendationRequest, response: Response, auth=Depends(identity), local_only: bool = False):
+        nonlocal paused_until
         response.headers['Cache-Control'] = 'private, no-store'
         revision, document = app.state.workspace_repository.load(*auth)
         key = (auth[0], revision, today(), body.model_dump_json())
@@ -104,17 +106,26 @@ def register_recommendation_routes(app, identity):
                 del recent[expired]
             if key in recent:
                 return recent[key][1]
+            paused = local_only and now < paused_until
             existing = in_flight.get(key)
-            if existing is None:
+            if not local_only and not paused and existing is None:
                 in_flight[key] = future = Future()
+        if local_only or paused:
+            result = rank(document, revision, body, local_only=True)
+            if paused and result.get('reason_code') == 'local':
+                result['reason_code'] = 'rate_limited'
+            return result
         if existing is not None:
             return existing.result()
 
         try:
             result = rank(document, revision, body)
-            seconds = 20 if result.get('reason_code') == 'rate_limited' else 45 if result['source'] == 'gpt' else 0
+            limited = result.get('reason_code') in ('rate_limited', 'quota_exceeded')
+            seconds = 60 if limited else 600 if result['source'] == 'gpt' else 0
             if seconds:
                 with cache_lock:
+                    if limited:
+                        paused_until = monotonic() + seconds
                     if len(recent) >= 128:
                         recent.pop(next(iter(recent)))
                     recent[key] = (monotonic() + seconds, result)
@@ -127,11 +138,11 @@ def register_recommendation_routes(app, identity):
             with cache_lock:
                 in_flight.pop(key, None)
 
-    def rank(document, revision, body):
+    def rank(document, revision, body, local_only=False):
         state = expand_for_recommendation(document)
         meal = selected_meal(state, body.target_meal_id)
         result = recommend_with_gpt(
-            state, body.user_request.strip(),
+            state, body.user_request.strip(), local_only=local_only,
             default_date=date.fromisoformat(meal['date']) if meal else body.target_date,
             default_servings=meal['servings'] if meal else body.servings,
             target_slot=meal['slot'] if meal else body.target_slot, target_meal_id=meal['id'] if meal else None,

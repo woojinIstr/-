@@ -198,6 +198,8 @@ test('integrated screen with real FastAPI: packages, custom recipe, cooking, sho
   await click('추천받기');
   const loadingButton=await screen.findByRole('button',{name:'추천받는 중…',exact:true});
   assert.equal(loadingButton.disabled,true);
+  await screen.findByText('AI 순위 확인 중…');
+  assert.ok((await screen.findAllByRole('button',{name:'추천 메뉴 추가'})).every(b=>!b.disabled));
   releaseRecommendation();holdRecommendation=null;
   await screen.findByText('기본 추천',{exact:true});
   await screen.findByText(/AI 연결 설정이 준비되지 않아/);

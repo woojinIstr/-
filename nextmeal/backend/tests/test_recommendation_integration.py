@@ -135,6 +135,7 @@ class RecommendationIntegrationTests(unittest.TestCase):
             # Only free routing is allowed.
             self.assertEqual(body['model'], 'google/gemma-4-26b-a4b-it:free')
 
+            self.assertEqual(body['models'], [body['model'], 'openrouter/free'])
             messages = body['messages']
             self.assertEqual(messages[0]['role'], 'system')
             self.assertEqual(messages[1]['role'], 'user')

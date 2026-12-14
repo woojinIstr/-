@@ -216,10 +216,11 @@ export default function IntegratedApp(){
   setMealTarget({date:day,slot,servings:1});
   navigate('recommend');
  }
- async function requestRecommendation(body) {
+ async function requestRecommendation(body, refine=false) {
+  if(refine) return api.recommend(body);
   let result;
   await run(async()=>{
-   result=await api.recommend(body);
+   result=await api.recommend(body,true);
    if(result.revision!==view.revision) await reload();
   });
   return result;

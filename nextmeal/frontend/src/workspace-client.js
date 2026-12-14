@@ -37,7 +37,7 @@ export function createWorkspaceClient(base, auth, local=false, onTiming=null) {
   }
   return {
     load:()=>request('/v3/workspace'),
-    recommend:body=>request('/v3/gpt-recommendations',body),
+    recommend:(body,local=false)=>request('/v3/gpt-recommendations'+(local?'?local_only=true':''),body),
     suggest:(query,signal)=>request('/v3/recommendations?'+query,undefined,signal),
     preview:c=>request('/v3/preview?compact=true',c),
     commit:c=>request('/v3/commands',c),
